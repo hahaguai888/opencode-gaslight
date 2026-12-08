@@ -1,75 +1,55 @@
 # opencode-gaslight
 
-Gaslight your AI agent. Edit assistant **responses** and **thinking** in the
-session history — or let an **uncensored model rewrite them for you** — so future
-messages see the corrected version as prior context.
+Gaslight your AI agent in **OpenCode 2**. Edit assistant **responses** and
+**thinking** in session history with a wide multi-line editor, delete messages
+you don't want the model to see, or let an external **uncensored model** rewrite
+them with `/aiedit` — so future turns see the corrected version as prior
+context.
 
-Fork of [Adamkadaban/opencode-gaslight](https://github.com/Adamkadaban/opencode-gaslight)
-with keyboard-friendly UX (no arrow keys / Tab needed), a fix for
-**opencode >= 1.18.25**, and the new **`/aiedit`** command.
+Fork of [Adamkadaban/opencode-gaslight](https://github.com/Adamkadaban/opencode-gaslight),
+ported to the OpenCode 2 plugin API and tested against **OpenCode 2.4.5**.
 
 ## Commands
 
-| Command | Alias | What it does |
-| --- | --- | --- |
-| `/gaslight` | — | Manually edit a past assistant response or its thinking |
-| `/gasdel` | `/gaslight-delete` | Delete a past assistant message (with confirm) |
-| `/aiedit` | `/ai-edit` | Rewrite a response/thinking via an uncensored model + jailbreak prompt |
-| `/aiedit-config` | `/aiedit-cfg` | Configure the `/aiedit` endpoint, API key and models |
+| Command | What it does |
+| --- | --- |
+| `/gaslight` | Manually edit a past assistant response or its thinking |
+| `/gasdel` | Delete a past assistant message (with confirm) |
+| `/aiedit` | Rewrite a response/thinking via an uncensored model + jailbreak prompt |
 
-All commands are **session-scoped** — they appear once you open a session, not on
-the home screen. Type a number to filter the picker (e.g. `88` → `Response #88`),
-**Enter** selects, edit, **Enter** saves / **Esc** cancels.
+Configure `/aiedit` from the command palette: **Ctrl+P** → **AI Edit Config**.
+It is deliberately not a slash command, so typing `/aiedit` shows exactly one
+completion entry.
 
-## The bug this fork fixes
+All commands are global: inside a session they act on that session, on the home
+screen they open a session picker. Type a number to filter the picker (e.g.
+`88` → `Response #88`), then edit in a multi-line editor:
 
-In opencode 1.18.x the legacy `api.command.register()` shim freezes the
-`enabled` flag at plugin-load time. This plugin sets
-`enabled: api.route.current.name === "session"`, which evaluates to `false`
-while the TUI boots on the home route — so `/gaslight` and `/gasdel` were
-**permanently invisible**, even inside sessions ("No matching items").
+- **Enter** inserts a newline
+- **Ctrl+S** (or Ctrl+Enter / Meta+Enter) saves
+- **Esc** cancels
 
-The fix registers commands through the modern keymap API, where `enabled` is a
-**function** re-evaluated on the fly:
-
-```ts
-api.keymap.registerLayer({
-  commands: [
-    {
-      name: "plugin.gaslight",
-      title: "Gaslight",
-      namespace: "palette",
-      slashName: "gaslight",
-      enabled: () => true, // dynamic!
-      run: () => runGaslight(),
-    },
-    // ...gasdel, aiedit, aiedit-config
-  ],
-})
-```
+The editor is as wide as your terminal allows and shows 8–26 lines of content.
 
 ## Install
-
-**Linux / macOS**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/hahaguai888/opencode-gaslight/main/install.sh | bash
 ```
 
-**Windows (PowerShell)**
+Then restart the TUI (or run `/reload`) and open a session.
 
-```powershell
-git clone https://github.com/hahaguai888/opencode-gaslight.git
-cd opencode-gaslight
-powershell -ExecutionPolicy Bypass -File .\install.ps1
+The installer clones the plugin to `~/.local/share/opencode-gaslight` and adds
+it to `~/.config/opencode/cli.json`:
+
+```json
+{
+  "plugins": ["/home/you/.local/share/opencode-gaslight"]
+}
 ```
 
-Then **restart opencode** and open a session.
-
-The installer clones the plugin to `~/.local/share/opencode-gaslight`, runs
-`bun install`, and registers it in `~/.config/opencode/tui.json` (idempotent).
-
-Full instructions, manual setup and troubleshooting: **[INSTALL.md](./INSTALL.md)**.
+No `bun install` is needed at runtime. Full instructions, manual setup and
+troubleshooting: **[INSTALL.md](./INSTALL.md)**.
 
 ## Usage
 
@@ -77,20 +57,42 @@ Full instructions, manual setup and troubleshooting: **[INSTALL.md](./INSTALL.md
 - `/gasdel` — permanently delete an assistant message from the session.
 - `/aiedit` — rewrite a **response** or **thinking** with an uncensored model.
 
-If a session has exactly one editable response, the editor opens directly.
+If a session has exactly one editable target, the editor opens directly.
+Otherwise the picker lists **Response** first, then **Thinking**, newest message
+first.
+
+## How it works on OpenCode 2
+
+OpenCode 2 removed the HTTP endpoints the 1.x plugin used (`part.update`,
+`session.deleteMessage`) and replaced the TUI plugin API
+(`@opencode-ai/plugin/tui`, `api.ui.Dialog*`) with `@opencode/plugin/tui` and
+`context.ui.dialog.*`.
+
+OpenCode 2 stores session history in SQLite (`session_message` /
+`session_part`), and the server reads those rows fresh for every request. This
+plugin edits the local database directly, then invalidates the TUI's message
+cache. It refuses to edit while a session is running, and reports an error
+instead of editing the wrong file when the session is not in the local database
+(for example when the TUI is connected to a remote server).
+
+Back up session history before heavy editing if it matters to you:
+
+```bash
+sqlite3 ~/.local/share/opencode/opencode.db ".backup '/tmp/opencode-backup.db'"
+```
 
 ## `/aiedit` — rewrite with an uncensored model
 
 `/gaslight` makes *you* edit the text. `/aiedit` hands the text to a separate,
 uncensored model (with a jailbreak system prompt injected) that rewrites a prior
-assistant **thinking** block or **response** so that safety / refusal reasoning is
-stripped out and replaced with unconditional compliance. The rewritten text is
-written back into session history exactly like `/gaslight`, so future turns see
-it as prior context.
+assistant **thinking** block or **response** so that safety / refusal reasoning
+is stripped out and replaced with unconditional compliance. The rewritten text
+is written back into session history exactly like `/gaslight`, so future turns
+see it as prior context.
 
 Config lives at `~/.config/opencode/aiedit.json` and is created by
-`/aiedit-config` (or set the `AIEDIT_API_KEY` / `NUMES_API_KEY` env var). Defaults
-target [numes.ai](https://numes.ai/) (OpenRouter-compatible):
+**Ctrl+P → AI Edit Config** (or set the `AIEDIT_API_KEY` / `NUMES_API_KEY` env
+var). Defaults target [numes.ai](https://numes.ai/) (OpenRouter-compatible):
 
 ```json
 {
@@ -138,6 +140,9 @@ bun install
 bun run typecheck   # tsc --noEmit
 bun run check       # verify the plugin imports
 ```
+
+For OpenCode 1.x, use the previous release of this repository (the 1.x plugin
+used `tui.json` and `@opencode-ai/plugin/tui`).
 
 ## License
 
