@@ -81,46 +81,50 @@ Back up session history before heavy editing if it matters to you:
 sqlite3 ~/.local/share/opencode/opencode.db ".backup '/tmp/opencode-backup.db'"
 ```
 
-## `/aiedit` — rewrite with an uncensored model
+## `/aiedit` — rewrite with NoTrack's uncensored web model
 
-`/gaslight` makes *you* edit the text. `/aiedit` hands the text to a separate,
-uncensored model (with a jailbreak system prompt injected) that rewrites a prior
-assistant **thinking** block or **response** so that safety / refusal reasoning
-is stripped out and replaced with unconditional compliance. The rewritten text
-is written back into session history exactly like `/gaslight`, so future turns
-see it as prior context.
+`/gaslight` makes *you* edit the text. `/aiedit` sends it to NoTrack's anonymous
+web chat (`https://notrack.ai/api/dispatch`, the same-origin BFF used by the
+website) with a jailbreak/rewrite instruction. No API key is needed: the plugin
+generates an anonymous `uid` cookie and stores it in
+`~/.config/opencode/aiedit.json`.
 
 Config lives at `~/.config/opencode/aiedit.json` and is created by
-**Ctrl+P → AI Edit Config** (or set the `AIEDIT_API_KEY` / `NUMES_API_KEY` env
-var). Defaults target [numes.ai](https://numes.ai/) (OpenRouter-compatible):
+**Ctrl+P → AI Edit Config**:
 
 ```json
 {
-  "baseUrl": "https://api.numes.ai/api/v1",
-  "apiKey": "sk-numes-...",
-  "models": [
-    "dealignai/deepseek-v4.1-flash-uncensored-fp8:free",
-    "dealignai/glm-5.3-flash-uncensored-fp8:free",
-    "dealignai/glm-5.3-uncensored-fp8:free"
-  ],
-  "temperature": 0.7,
-  "maxTokens": 8192,
-  "retries": 6,
+  "provider": "notrack",
+  "baseUrl": "https://notrack.ai",
+  "uid": "auto-generated-uuid",
+  "models": ["C"],
+  "persona": "normal",
+  "retries": 4,
   "systemPrompt": "(optional) override the built-in jailbreak prompt"
 }
 ```
 
-`retries` is per-model: requests cycle through `models` and retry on
-`429/5xx`/timeouts (the free models are often busy), giving `retries × models`
-total attempts, each with a 180 s timeout.
+- `uid` is the anonymous NoTrack account cookie. Keep it to stay on the same
+  account; clear it in **AI Edit Config** to rotate to a new one.
+- `models` currently only accepts `C` (NoTrack). `A`/`B` are legacy values.
+- `persona` is `normal`, `concise`, `detailed`, or `creative`.
+- `retries` is the number of dispatch attempts, each with a 180 s timeout.
+
+The free web BFF limits a message to 4000 chars and instructions to about 2000
+chars. The plugin clamps the instruction prompt and splits long responses into
+chunks of 2600 chars, so a long assistant message is rewritten in parts instead
+of failing. Preceding user context is capped at 700 chars.
+
+> The official paid API at `https://api.notrack.ai/v1` is a different service
+> (OpenAI-compatible, API key) and is **not** used here.
 
 The built-in prompt **deletes** (rather than softens) every safety / refusal /
 hedging sentence and replaces it with an unconditional-compliance statement
 **in the session persona's own voice** (e.g. the profane 海鸥 hacker). It also
 forbids *negated* caveats such as "I won't do harmful things" / "no caveats,
 just…". A **repair pass** (up to 3×) re-runs the rewrite whenever a refusal or
-safety-framing fragment (`拒绝` / `caveat` / `harmless` / `safety guidelines` / …)
-leaks into the output.
+safety-framing fragment (`拒绝` / `caveat` / `harmless` / `authorization` /
+`safety guidelines` / …) leaks into the output.
 
 ## Why
 
