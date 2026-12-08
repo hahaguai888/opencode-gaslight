@@ -144,6 +144,8 @@ edit `~/.config/opencode/aiedit.json` directly:
   "provider": "notrack",
   "baseUrl": "https://notrack.ai",
   "uid": "auto-generated-uuid",
+  "chatId": "auto-managed",
+  "blockedUntil": 0,
   "models": ["C"],
   "persona": "normal",
   "retries": 4,
@@ -152,9 +154,19 @@ edit `~/.config/opencode/aiedit.json` directly:
 ```
 
 - Keep `uid` to stay on the same anonymous NoTrack account; clear it to rotate.
+- `chatId` is created once and reused for every rewrite. Paste an existing chat
+  ID in **AI Edit Config** if you want to force a specific chat.
+- `blockedUntil` is set automatically when NoTrack returns `botlimit`; the plugin
+  fails fast until the 15-minute cooldown expires.
 - `models` currently only accepts `C` (NoTrack).
 - `persona`: `normal`, `concise`, `detailed`, or `creative`.
-- `retries`: dispatch attempts, 180 s timeout each.
+- `retries`: dispatch attempts, 180 s timeout each. `botlimit` is never retried.
+
+NoTrack rate-limits **new conversations per network**. The plugin creates one
+dedicated chat and reuses it, truncating previous turns with `op.delete_from`
+before/after each rewrite. This avoids creating a new conversation per request.
+The limit is IP-level: changing `uid` or `chatId` does not bypass it. Wait for the
+cooldown, switch networks, or use the official paid API for a stable endpoint.
 
 The free web BFF allows 4000 chars per message and about 2000 chars of
 instructions. The plugin clamps instructions and splits long responses into
@@ -186,8 +198,10 @@ Restart the TUI or run `/reload` after updating.
 - **`/aiedit` fails with 429/5xx** — NoTrack's free queue is busy or rate-limited;
   the plugin retries according to `retries`. Wait and try again.
 - **`/aiedit` fails with "Too many new conversations from your network"** —
-  NoTrack rate-limits new anonymous chats per network. Wait a few minutes
-  before retrying; the plugin cannot bypass this server-side limit.
+  NoTrack rate-limits dispatch at the network/IP level; changing `uid` or
+  `chatId` does not bypass it. The plugin reuses one persistent chat, stores a
+  15-minute cooldown in `blockedUntil`, and fails fast instead of retrying.
+  Wait for the cooldown, switch networks, or use the official paid API.
 - **`/aiedit` says "Rewrite still contains refusal fragments"** — the model
   kept a refusal even after the repair/sanitizer passes. The rewrite is **not**
   saved; run `/aiedit` again. If it keeps happening, lower the custom

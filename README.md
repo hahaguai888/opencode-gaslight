@@ -97,6 +97,8 @@ Config lives at `~/.config/opencode/aiedit.json` and is created by
   "provider": "notrack",
   "baseUrl": "https://notrack.ai",
   "uid": "auto-generated-uuid",
+  "chatId": "auto-managed",
+  "blockedUntil": 0,
   "models": ["C"],
   "persona": "normal",
   "retries": 4,
@@ -106,9 +108,24 @@ Config lives at `~/.config/opencode/aiedit.json` and is created by
 
 - `uid` is the anonymous NoTrack account cookie. Keep it to stay on the same
   account; clear it in **AI Edit Config** to rotate to a new one.
+- `chatId` is the plugin's dedicated NoTrack chat. It is created once and reused
+  for every rewrite, so normal use does not create new conversations. You can
+  paste an existing chat ID in **AI Edit Config** to reuse it.
+- `blockedUntil` is set automatically when NoTrack returns `botlimit`; the
+  plugin refuses immediately until the cooldown expires instead of hammering the
+  endpoint.
 - `models` currently only accepts `C` (NoTrack). `A`/`B` are legacy values.
 - `persona` is `normal`, `concise`, `detailed`, or `creative`.
 - `retries` is the number of dispatch attempts, each with a 180 s timeout.
+  `botlimit` is fatal and never retried.
+
+NoTrack rate-limits **new conversations per network**. The plugin creates one
+dedicated chat (`opencode-gaslight rewrite workspace`) and reuses it; the seed
+pair is kept and the previous rewrite turns are truncated with
+`op.delete_from` before/after each operation. On `botlimit` it stores a
+15-minute cooldown. This is a network/IP-level limit: changing `uid` or `chatId`
+does not bypass it. Wait for the cooldown, use a different network, or use the
+official paid API for a stable endpoint.
 
 The free web BFF limits a message to 4000 chars and instructions to about 2000
 chars. The plugin clamps the instruction prompt and splits long responses into
