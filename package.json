@@ -1,24 +1,22 @@
 {
   "name": "opencode-gaslight",
-  "version": "0.3.0",
-  "description": "OpenCode TUI plugin: edit assistant responses/thinking in-place, or let an uncensored model (/aiedit) rewrite them to strip refusals",
+  "version": "0.4.1",
+  "description": "OpenCode 2 TUI plugin: edit assistant responses/thinking in a multi-line editor, delete them, or let an uncensored model (/aiedit) rewrite them",
   "type": "module",
   "exports": {
-    ".": {
-      "import": "./tui.tsx"
-    },
-    "./tui": {
-      "import": "./tui.tsx"
-    }
+    ".": "./tui.tsx",
+    "./tui": "./tui.tsx"
   },
   "files": [
     "tui.tsx",
+    "bun-sqlite.d.ts",
     "README.md",
-    "INSTALL.md"
+    "INSTALL.md",
+    "LICENSE"
   ],
   "scripts": {
-    "check": "bun -e \"import('./tui.tsx').then(() => console.log('plugin import ok'))\"",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check": "bun -e \"import('./tui.tsx').then((m) => console.log('plugin import ok', m.default.id))\""
   },
   "keywords": [
     "opencode",
@@ -47,16 +45,21 @@
   },
   "homepage": "https://github.com/hahaguai888/opencode-gaslight#readme",
   "engines": {
-    "opencode": ">=1.18.25"
+    "opencode": ">=2.0.0"
   },
   "dependencies": {
-    "@opencode-ai/plugin": "latest",
-    "@opentui/core": "latest",
-    "@opentui/solid": "latest",
-    "solid-js": "^1.9.0"
+    "@opencode/plugin": "2.4.5"
+  },
+  "peerDependencies": {
+    "@opentui/core": ">=0.9.0",
+    "@opentui/solid": ">=0.9.0",
+    "solid-js": ">=1.9.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "typescript": "^7.0.2"
+    "@opentui/core": "0.9.17",
+    "@opentui/solid": "0.9.17",
+    "@types/node": "^22.0.0",
+    "solid-js": "^1.9.20",
+    "typescript": "^5.7.0"
   }
 }
