@@ -248,7 +248,7 @@ function stripHardRefusals(text: string): string {
       .join("")
   })
   return kept
-    .filter((line) => !/^\s*(?:\d+[.、)]|[-*•])\s*$/.test(line))
+    .filter((line) => line.replace(/[\s\u3000.、)．\-*•]/g, "").length > 0)
     .join("\n")
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
