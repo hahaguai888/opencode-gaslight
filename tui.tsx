@@ -260,6 +260,7 @@ async function readNoTrackSse(stream: ReadableStream<Uint8Array> | null): Promis
   let buffer = ""
   let answer = ""
   let deltas = ""
+  let doneSeen = false
 
   const handle = (block: string): boolean => {
     const line = block.split("\n").find((candidate) => candidate.startsWith("data: "))
@@ -282,6 +283,7 @@ async function readNoTrackSse(stream: ReadableStream<Uint8Array> | null): Promis
       case "instr_refused":
         throw new FatalAiEditError(`NoTrack refused instructions: ${event.reason || "unknown"}`)
       case "done":
+        doneSeen = true
         return true
       default:
         // chat_meta, user, thinking, busy, ctx_cut, carry_hint, ...
@@ -307,6 +309,7 @@ async function readNoTrackSse(stream: ReadableStream<Uint8Array> | null): Promis
       await reader.cancel()
     } catch {}
   }
+  if (!doneSeen) throw new Error("NoTrack stream ended before done")
   return (answer || deltas).trim()
 }
 
