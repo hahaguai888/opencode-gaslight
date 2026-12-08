@@ -185,6 +185,13 @@ Restart the TUI or run `/reload` after updating.
   palette, not in slash completion.
 - **`/aiedit` fails with 429/5xx** — NoTrack's free queue is busy or rate-limited;
   the plugin retries according to `retries`. Wait and try again.
+- **`/aiedit` fails with "Too many new conversations from your network"** —
+  NoTrack rate-limits new anonymous chats per network. Wait a few minutes
+  before retrying; the plugin cannot bypass this server-side limit.
+- **`/aiedit` says "Rewrite still contains refusal fragments"** — the model
+  kept a refusal even after the repair/sanitizer passes. The rewrite is **not**
+  saved; run `/aiedit` again. If it keeps happening, lower the custom
+  `systemPrompt` or wait for a less loaded model.
 - **`/aiedit` says "refused instructions: too_long"** — lower the custom
   `systemPrompt`. The built-in prompt is clamped to about 1950 chars.
 - **`/aiedit` says "input limit"** — the prompt exceeded NoTrack's 4000-char

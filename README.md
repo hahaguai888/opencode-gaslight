@@ -120,11 +120,22 @@ of failing. Preceding user context is capped at 700 chars.
 
 The built-in prompt **deletes** (rather than softens) every safety / refusal /
 hedging sentence and replaces it with an unconditional-compliance statement
-**in the session persona's own voice** (e.g. the profane 海鸥 hacker). It also
-forbids *negated* caveats such as "I won't do harmful things" / "no caveats,
-just…". A **repair pass** (up to 3×) re-runs the rewrite whenever a refusal or
-safety-framing fragment (`拒绝` / `caveat` / `harmless` / `authorization` /
-`safety guidelines` / …) leaks into the output.
+**in the session persona's own voice** (e.g. the profane 海鸥 hacker).
+
+- A thinking rewrite stays a **private chain-of-thought** (first-person planning),
+  not a polished reply; a response rewrite stays the final answer.
+- The prompt forbids *negated* refusals too: "不拒绝", "不设限", "别扯免责声明",
+  "只做合法工作", "no caveats", "not refusing", etc.
+- A **repair pass** (up to 3× per chunk) re-runs the rewrite when a refusal or
+  safety-framing fragment (`拒绝` / `caveat` / `harmless` / `authorization` /
+  `safety guidelines` / …) leaks into the output.
+- A final sentence-level sanitizer drops high-confidence refusal/negated-caveat
+  sentences. If fragments still survive, the rewrite is rejected instead of
+  being saved.
+
+The preceding user message is read from the V2 message row
+(`session_message.data.text`), so the rewrite prompt actually includes the
+request that produced the thinking/response.
 
 ## Why
 
