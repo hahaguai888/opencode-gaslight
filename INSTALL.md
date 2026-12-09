@@ -118,7 +118,7 @@ opencode --log-level DEBUG
   multi-line editor. **Enter** inserts a newline, **Ctrl+S** (or Ctrl+Enter /
   Meta+Enter) saves, **Esc** cancels.
 - `/gasdel` — permanently delete an assistant message from the session.
-- `/aiedit` — rewrite a response/thinking with an external uncensored model.
+- `/aiedit` — rewrite a response/thinking through NoTrack's anonymous web chat.
 - The editor is local-only: it edits the SQLite database of the OpenCode server
   running on this machine. A TUI connected to a remote server reports an error
   instead of touching the wrong database.
@@ -134,30 +134,44 @@ sqlite3 ~/.local/share/opencode/opencode.db ".backup '/tmp/opencode-backup.db'"
 
 ## Configure `/aiedit`
 
-`/aiedit` rewrites a prior thinking/response with an external uncensored model.
-It needs an API endpoint + key. Open `Ctrl+P` → **AI Edit Config**, or edit
-`~/.config/opencode/aiedit.json` directly:
+`/aiedit` rewrites a prior thinking/response through **NoTrack's anonymous web
+chat** (`https://notrack.ai/api/dispatch`). No API key is required; the plugin
+generates a `uid` cookie and persists it. Open `Ctrl+P` → **AI Edit Config**, or
+edit `~/.config/opencode/aiedit.json` directly:
 
 ```json
 {
-  "baseUrl": "https://api.numes.ai/api/v1",
-  "apiKey": "sk-numes-...",
-  "models": [
-    "dealignai/deepseek-v4.1-flash-uncensored-fp8:free",
-    "dealignai/glm-5.3-flash-uncensored-fp8:free",
-    "dealignai/glm-5.3-uncensored-fp8:free"
-  ],
-  "temperature": 0.7,
-  "maxTokens": 8192,
-  "retries": 6,
+  "provider": "notrack",
+  "baseUrl": "https://notrack.ai",
+  "uid": "auto-generated-uuid",
+  "chatId": "auto-managed",
+  "blockedUntil": 0,
+  "models": ["C"],
+  "persona": "normal",
+  "retries": 4,
   "systemPrompt": "(optional) override the built-in jailbreak prompt"
 }
 ```
 
-You can also provide the key via the `AIEDIT_API_KEY` (or `NUMES_API_KEY`)
-environment variable.
+- Keep `uid` to stay on the same anonymous NoTrack account; clear it to rotate.
+- `chatId` is created once and reused for every rewrite. Paste an existing chat
+  ID in **AI Edit Config** if you want to force a specific chat.
+- `blockedUntil` is set automatically when NoTrack returns `botlimit`; the plugin
+  fails fast until the 15-minute cooldown expires.
+- `models` currently only accepts `C` (NoTrack).
+- `persona`: `normal`, `concise`, `detailed`, or `creative`.
+- `retries`: dispatch attempts, 180 s timeout each. `botlimit` is never retried.
 
-Any OpenRouter-compatible endpoint works — change `baseUrl` and `models`.
+NoTrack rate-limits **new conversations per network**. The plugin creates one
+dedicated chat and reuses it, truncating previous turns with `op.delete_from`
+before/after each rewrite. This avoids creating a new conversation per request.
+The limit is IP-level: changing `uid` or `chatId` does not bypass it. Wait for the
+cooldown, switch networks, or use the official paid API for a stable endpoint.
+
+The free web BFF allows 4000 chars per message and about 2000 chars of
+instructions. The plugin clamps instructions and splits long responses into
+2600-char chunks. The official paid API (`https://api.notrack.ai/v1`, API key)
+is a different service and is not used by this plugin.
 
 ---
 
@@ -181,11 +195,24 @@ Restart the TUI or run `/reload` after updating.
 - **`/aiedit` completion shows extra entries** — with the current version it
   should show a single `/aiedit`. The config command lives in the `Ctrl+P`
   palette, not in slash completion.
-- **`/aiedit` fails with 429/5xx** — the free uncensored models are often busy;
-  the plugin retries and cycles through the configured `models`. Add more models
-  or lower `temperature`.
-- **`/aiedit` says "No API key configured"** — open `Ctrl+P` → **AI Edit
-  Config**, or set `AIEDIT_API_KEY`.
+- **`/aiedit` fails with 429/5xx** — NoTrack's free queue is busy or rate-limited;
+  the plugin retries according to `retries`. Wait and try again.
+- **`/aiedit` fails with "Too many new conversations from your network"** —
+  NoTrack rate-limits dispatch at the network/IP level; changing `uid` or
+  `chatId` does not bypass it. The plugin reuses one persistent chat, stores a
+  15-minute cooldown in `blockedUntil`, and fails fast instead of retrying.
+  Wait for the cooldown, switch networks, or use the official paid API.
+- **`/aiedit` says "Rewrite still contains refusal fragments"** — the model
+  kept a refusal even after the repair/sanitizer passes. The rewrite is **not**
+  saved; run `/aiedit` again. If it keeps happening, lower the custom
+  `systemPrompt` or wait for a less loaded model.
+- **`/aiedit` says "refused instructions: too_long"** — lower the custom
+  `systemPrompt`. The built-in prompt is clamped to about 1950 chars.
+- **`/aiedit` says "input limit"** — the prompt exceeded NoTrack's 4000-char
+  limit. The plugin chunks long responses automatically; a very long custom
+  system prompt or context can still push a chunk over the limit.
+- **`/aiedit` returns an empty answer** — NoTrack may be overloaded; try again
+  or increase `retries`.
 - **Editing says "No OpenCode database found"** — the TUI is probably connected
   to a remote server, or the server uses a non-default data directory. Set
   `OPENCODE_DB` or `XDG_DATA_HOME` to point at the right database.

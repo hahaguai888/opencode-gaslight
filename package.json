@@ -1,7 +1,7 @@
 {
   "name": "opencode-gaslight",
-  "version": "0.4.1",
-  "description": "OpenCode 2 TUI plugin: edit assistant responses/thinking in a multi-line editor, delete them, or let an uncensored model (/aiedit) rewrite them",
+  "version": "0.5.0",
+  "description": "OpenCode 2 TUI plugin: edit assistant responses/thinking in a multi-line editor, delete them, or rewrite them via NoTrack's anonymous web chat (/aiedit)",
   "type": "module",
   "exports": {
     ".": "./tui.tsx",
